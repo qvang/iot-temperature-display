@@ -31,7 +31,6 @@ void connectMQTT() {
   mqttClient.setServer(localip, port);
   if (mqttClient.connect("arduino_uno_r4")) {
     Serial.println("Connection to MQTT successful!");
-    mqttClient.publish("home/temperature", "31.2");
   } else {
     Serial.print("Connection to MQTT unsuccessful... STATUS CODE: ");
     Serial.println(mqttClient.state());
@@ -50,6 +49,11 @@ void setup() {
 
 void loop() {
   // put your main code here, to run repeatedly:
+  if(!mqttClient.connected()) {
+    connectMQTT();
+  }
+
+  mqttClient.loop();
 
   float temp = dht.readTemperature();
   float humid = dht.readHumidity();
@@ -58,6 +62,9 @@ void loop() {
     Serial.println("ERROR : failed to read Sensor!");
     return;
   }
+
+  mqttClient.publish("home/temperature", String(temp).c_str());
+  mqttClient.publish("home/humidity", String(humid).c_str());
 
   Serial.print("Temperature : ");
   Serial.print(temp);
