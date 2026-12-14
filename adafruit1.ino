@@ -24,7 +24,7 @@ const int mqtt_port = 8883;
 DHT dht(DHTPIN, DHTTYPE);
 
 // ===== MQTT CLIENT IN OUR CASE ADAFRUIT CLOUD =====
-WiFiClient wifiClient;
+WiFiSSLClient wifiClient;
 PubSubClient mqtt(wifiClient);
 
 // MQTT feed topics
@@ -57,13 +57,27 @@ void connectMQTT() {
     return;
   }
 
+  Serial.print("WiFi signal: ");
+  Serial.println(WiFi.RSSI());
+
+  Serial.print("Arduino IP: ");
+  Serial.println(WiFi.localIP());
+
+  Serial.println("Testing SSL connection...");
+
+  wifiClient.stop();
+
+  if (!wifiClient.connect(mqtt_server, mqtt_port)) {
+    Serial.println("SSL connection FAILED!");
+    return;
+  }
+
+  Serial.println("SSL connection SUCCESS!");
   Serial.println("Connecting to Adafruit IO...");
 
-  if (mqtt.connect(
-        "UNO_R4_SmartHome",
-        aio_username,
-        aio_key
-      )) {
+  if (mqtt.connect("UNO_R4_SmartHome",
+                   aio_username,
+                   aio_key)) {
 
     Serial.println("Adafruit IO connected!");
 
@@ -71,9 +85,9 @@ void connectMQTT() {
 
     Serial.print("MQTT failed: ");
     Serial.println(mqtt.state());
+    wifiClient.stop();
   }
 }
-
 // ===== SENSOR READINGS =====
 void publishSensorData() {
 
@@ -136,9 +150,11 @@ void setup() {
 
   Serial.begin(115200);
   delay(2000);
-
+  
+   
   dht.begin();
-
+  
+  mqtt.setSocketTimeout(30);
   // Build Adafruit IO topics
   snprintf(
     temperatureTopic,
