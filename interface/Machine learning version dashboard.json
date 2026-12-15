@@ -1,0 +1,371 @@
+[
+  {
+    "id": "env80flow",
+    "type": "tab",
+    "label": "EnviroSense 1986",
+    "disabled": false,
+    "info": "Configure MQTT credentials and topics. Weather location is configurable in Weather URL."
+  },
+  {
+    "id": "envbroker",
+    "type": "mqtt-broker",
+    "name": "Adafruit IO TLS",
+    "broker": "io.adafruit.com",
+    "port": "8883",
+    "clientid": "EnviroSense-ML-NodeRED",
+    "autoConnect": true,
+    "usetls": true,
+    "tls": "envtls",
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  },
+  {
+    "id": "envtls",
+    "type": "tls-config",
+    "name": "Verify Adafruit certificate",
+    "verifyservercert": true,
+    "alpnprotocol": ""
+  },
+  {
+    "id": "mqtttemperature",
+    "type": "mqtt in",
+    "z": "env80flow",
+    "name": "temperature",
+    "topic": "iotsoldier/feeds/temperature",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "envbroker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "x": 150,
+    "y": 80,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "mqtthumidity",
+    "type": "mqtt in",
+    "z": "env80flow",
+    "name": "humidity",
+    "topic": "iotsoldier/feeds/humidity",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "envbroker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "x": 150,
+    "y": 130,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "mqttalerts",
+    "type": "mqtt in",
+    "z": "env80flow",
+    "name": "alerts",
+    "topic": "iotsoldier/feeds/alerts",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "envbroker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "x": 150,
+    "y": 180,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "status",
+    "type": "status",
+    "z": "env80flow",
+    "name": "MQTT status",
+    "scope": [
+      "mqtttemperature"
+    ],
+    "x": 140,
+    "y": 240,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "tick",
+    "type": "inject",
+    "z": "env80flow",
+    "name": "Refresh / stale check",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "10",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "tick",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 300,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "weatherclock",
+    "type": "inject",
+    "z": "env80flow",
+    "name": "Weather every 15 min",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "900",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "weather_request",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 360,
+    "wires": [
+      [
+        "weatherurl"
+      ]
+    ]
+  },
+  {
+    "id": "weatherurl",
+    "type": "function",
+    "z": "env80flow",
+    "name": "Weather URL \u2022 edit location",
+    "func": "msg.url = 'https://api.open-meteo.com/v1/forecast?latitude=53.41&longitude=-2.98&current=temperature_2m,weather_code,is_day&timezone=auto'; msg.location='Liverpool, UK'; return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 360,
+    "wires": [
+      [
+        "weatherhttp"
+      ]
+    ]
+  },
+  {
+    "id": "weatherhttp",
+    "type": "http request",
+    "z": "env80flow",
+    "name": "Open-Meteo HTTPS",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 630,
+    "y": 360,
+    "wires": [
+      [
+        "weatherparse"
+      ]
+    ]
+  },
+  {
+    "id": "weatherparse",
+    "type": "function",
+    "z": "env80flow",
+    "name": "Validate weather",
+    "func": "const c=msg.payload?.current; if(msg.statusCode!==200 || !c || !Number.isFinite(c.temperature_2m)) {msg.topic='weather_error'; msg.payload=null; return msg;} msg.topic='weather'; msg.payload={temp:c.temperature_2m,code:c.weather_code,day:c.is_day,location:msg.location,time:Date.now()}; return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 360,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "engine",
+    "type": "function",
+    "z": "env80flow",
+    "name": "Analytics \u2022 validation \u2022 alerts",
+    "func": "const now=Date.now(); let s=context.get('state')||{t:null,h:null,tt:0,ht:0,history:[],events:[],limits:{low:15,high:30,humidity:70},broker:'unknown',weather:null,weatherError:false,alert:'',lastPair:0,lastH:0,active:[],lastMail:0};\nconst event=(text)=>{s.events.unshift({time:now,text});s.events=s.events.slice(0,40)};\nconst topic=String(msg.topic||'').split('/').pop();\nif(msg.status){s.broker=msg.status.text||'unknown';}\nif(topic==='weather'){s.weather=msg.payload;s.weatherError=false;}\nif(topic==='weather_error')s.weatherError=true;\nif(topic==='limits'){const a=msg.payload||{}, l=Number(a.low),h=Number(a.high),r=Number(a.humidity);if(Number.isFinite(l)&&Number.isFinite(h)&&Number.isFinite(r)&&l>=0&&h<=50&&l<h&&r>=20&&r<=90){s.limits={low:l,high:h,humidity:r};event('Alert limits updated');}}\nif(topic==='temperature'||topic==='humidity'){const v=Number(msg.payload);if(String(msg.payload).trim()!==''&&Number.isFinite(v)&&v>=(topic==='temperature'?0:20)&&v<=(topic==='temperature'?50:90)){if(topic==='temperature'){s.t=v;s.tt=now;}else{s.h=v;s.ht=now;}}else event('Rejected invalid '+topic);}\nif(topic==='alerts'&&String(msg.payload)!==s.alert){s.alert=String(msg.payload).slice(0,120);if(s.alert!=='NORMAL')event('Arduino: '+s.alert);}\nconst fresh=s.tt>0&&s.ht>0&&now-s.tt<90000&&now-s.ht<90000;\nlet anomaly=false, added=false;\nif(fresh&&s.tt>s.lastPair&&s.ht>s.lastH&&Math.abs(s.tt-s.ht)<15000){const prev=s.history.at(-1);if(prev&&now-prev.time<120000&&(Math.abs(s.t-prev.t)>=3||Math.abs(s.h-prev.h)>=10)){anomaly=true;event('Rapid environmental change');}s.history.push({time:now,t:s.t,h:s.h,anomaly});s.lastPair=s.tt;s.lastH=s.ht;added=true;}\ns.history=s.history.filter(x=>now-x.time<=86400000).slice(-3000); const hist=s.history;\nconst stats=k=>{const a=hist.map(x=>x[k]);return a.length?{min:Math.min(...a),max:Math.max(...a),avg:a.reduce((x,y)=>x+y,0)/a.length}:null;};\nlet score=null,dew=null,risk='Unknown',pred=null,advice='Waiting for fresh sensor readings.',warnings=[];\nif(fresh){score=Math.round(Math.max(0,100-5*Math.max(0,Math.abs(s.t-22)-2)-2*Math.max(0,Math.abs(s.h-50)-10)));const g=Math.log(s.h/100)+17.62*s.t/(243.12+s.t);dew=243.12*g/(17.62-g);const recent=hist.filter(x=>x.time>=now-3600000);const sustained=recent.length>=2&&recent[0].time<=now-3500000&&recent.every((x,i)=>x.h>=70&&(!i||x.time-recent[i-1].time<=90000));risk=sustained?'Elevated (1h high RH)':s.h>=70?'High humidity now':s.h>=60?'Watch':'Low humidity proxy';if(s.t>s.limits.high)warnings.push('High temperature');if(s.t<s.limits.low)warnings.push('Low temperature');if(s.h>s.limits.humidity)warnings.push('High humidity');if(s.h<40)advice='Air is dry; consider safe humidification.';else if(s.h>60)advice='Consider ventilation or dehumidification when suitable.';else if(s.t>s.limits.high)advice='Consider shading and cooling.';else if(s.t<s.limits.low)advice='Consider heating if appropriate.';else advice='Conditions are within the configured limits.';\nconst a=hist.filter(x=>x.time>=now-1800000); \nconst horizon=5;\ns.ml=s.ml||{pending:[],evaluated:[],samples:0};\nconst m=s.ml; m.samples=a.length;\nif(added){\n const latest=hist.at(-1);\n for(const q of m.pending.filter(q=>q.due<=latest.time)){\n  if(latest.time-q.due<=45000){m.evaluated.push({time:latest.time,actual:latest.t,pred:q.t,baseline:q.base,actualH:latest.h,predH:q.h,baseH:q.baseH});}\n }\n m.pending=m.pending.filter(q=>q.due>latest.time);m.evaluated=m.evaluated.filter(q=>now-q.time<=86400000).slice(-3000);\n if(a.length>=10&&a.at(-1).time-a[0].time>=300000){\n  const xs=a.map(x=>(x.time-latest.time)/60000), xm=xs.reduce((x,y)=>x+y,0)/xs.length;\n  const reg=k=>{const ym=a.reduce((v,x)=>v+x[k],0)/a.length;const d=xs.reduce((v,x)=>v+(x-xm)**2,0);if(!d)return null;const slope=xs.reduce((v,x,i)=>v+(x-xm)*(a[i][k]-ym),0)/d;return {value:ym+slope*(horizon-xm),slope};};\n  const t=reg('t'),h=reg('h');\n  if(t&&h&&t.value>=0&&t.value<=50&&h.value>=0&&h.value<=100){m.latest={t:t.value,h:h.value,slope:t.slope,hslope:h.slope,due:latest.time+horizon*60000};m.pending.push({...m.latest,base:latest.t,baseH:latest.h});}else m.latest=null;\n }else m.latest=null;\n}\npred=m.latest&&m.latest.due>now?m.latest:null;\n}\nconst m=s.ml||{samples:0,evaluated:[]};const ev=m.evaluated||[];\nconst metrics=(actual,forecast)=>{if(!ev.length)return null;const e=ev.map(q=>q[actual]-q[forecast]);return {mae:e.reduce((v,x)=>v+Math.abs(x),0)/e.length,rmse:Math.sqrt(e.reduce((v,x)=>v+x*x,0)/e.length)};};\nconst ml={samples:m.samples,count:ev.length,temperature:metrics('actual','pred'),humidity:metrics('actualH','predH'),baseline:metrics('actual','baseline'),baselineH:metrics('actualH','baseH'),evaluated:ev.slice(-120),trend:pred?(pred.slope>0.02?'Rising':pred.slope< -0.02?'Falling':'Stable'):'Waiting'};\n\nlet mail=null;const newly=warnings.filter(x=>!s.active.includes(x));if(fresh&&newly.length){event(newly.join(' / '));if(now-s.lastMail>900000){mail={topic:'EnviroSense environmental warning',payload:newly.join(', ')+' | T '+s.t+' C | RH '+s.h+'%'};s.lastMail=now;}}if(fresh)s.active=warnings;\ncontext.set('state',s);const w=s.weather&&now-s.weather.time<1800000?s.weather:null;let theme='neutral',weatherLabel='Weather unavailable';if(w){let c=w.code;weatherLabel=c===0?'Clear':c<=3?'Cloudy':c<=48?'Fog':c>=95?'Storm':c>=71&&c<=77||c>=85&&c<=86?'Snow':'Rain / showers';theme=c>=95?'storm':weatherLabel==='Snow'?'snow':weatherLabel==='Rain / showers'?'rain':!w.day?'night':c===0?'sun':'cloud';}\nreturn [{payload:{t:s.t,h:s.h,fresh,broker:s.broker,last:Math.min(s.tt,s.ht),limits:s.limits,history:hist,statsT:stats('t'),statsH:stats('h'),score,dew,risk,pred,ml,advice,warnings,events:s.events,anomaly:hist.at(-1)?.anomaly&&fresh,weather:w,weatherLabel,theme,weatherError:s.weatherError,arduinoAlert:s.alert}},mail];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 480,
+    "y": 190,
+    "wires": [
+      [
+        "retro"
+      ],
+      [
+        "maildebug"
+      ]
+    ]
+  },
+  {
+    "id": "maildebug",
+    "type": "debug",
+    "z": "env80flow",
+    "name": "Email alert output \u2022 optional SMTP",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 800,
+    "y": 250,
+    "wires": []
+  },
+  {
+    "id": "retro",
+    "type": "ui-template",
+    "z": "env80flow",
+    "group": "envgroup",
+    "page": "",
+    "ui": "",
+    "name": "EnviroSense 1986 \u2022 animated synthwave",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "format": "<template>\n<div class=\"es86\" :class=\"['wx-'+(d.theme||'neutral'),{'es-paused':!motion}]\">\n<header><div><small>ENVIRONMENTAL TELEMETRY / EST. 1986</small><h1>ENVIRO<span>SENSE</span></h1><p>SMART HOME // CLIMATE CONTROL STATION</p></div><div class=\"weather\"><small>OUTSIDE / {{d.weather?.location || 'Weather station'}}</small><strong>{{fmt(d.weather?.temp)}} \u00b0C</strong><p>{{d.weatherLabel || 'Waiting for weather'}}</p><small>Open-Meteo \u00b7 {{d.weatherError?'Update failed':d.weather?'Model data':'Unavailable'}}</small></div></header><section class=\"es-scene\" aria-label=\"Animated synthwave landscape\"><svg viewBox=\"0 0 1000 260\" preserveAspectRatio=\"xMidYMid slice\" role=\"img\" aria-label=\"Neon sunset, mountains and moving arcade grid\"><defs><linearGradient id=\"esSun\" x2=\"0\" y2=\"1\"><stop stop-color=\"#ffe58b\"/><stop offset=\".45\" stop-color=\"#ff735d\"/><stop offset=\"1\" stop-color=\"#ff168f\"/></linearGradient><linearGradient id=\"esSky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#080b2d\"/><stop offset=\"1\" stop-color=\"#9b226d\"/></linearGradient><clipPath id=\"esClip\"><circle cx=\"500\" cy=\"104\" r=\"89\"/></clipPath></defs><rect width=\"1000\" height=\"260\" fill=\"url(#esSky)\"/><g class=\"es-stars\" fill=\"#fff\"><circle cx=\"31\" cy=\"7\" r=\"1.0\"/><circle cx=\"168\" cy=\"60\" r=\"1.5\"/><circle cx=\"305\" cy=\"113\" r=\"1.0\"/><circle cx=\"442\" cy=\"41\" r=\"1.5\"/><circle cx=\"579\" cy=\"94\" r=\"1.0\"/><circle cx=\"716\" cy=\"22\" r=\"1.5\"/><circle cx=\"853\" cy=\"75\" r=\"1.0\"/><circle cx=\"0\" cy=\"3\" r=\"1.5\"/><circle cx=\"137\" cy=\"56\" r=\"1.0\"/><circle cx=\"274\" cy=\"109\" r=\"1.5\"/><circle cx=\"411\" cy=\"37\" r=\"1.0\"/><circle cx=\"548\" cy=\"90\" r=\"1.5\"/><circle cx=\"685\" cy=\"18\" r=\"1.0\"/><circle cx=\"822\" cy=\"71\" r=\"1.5\"/><circle cx=\"959\" cy=\"124\" r=\"1.0\"/><circle cx=\"106\" cy=\"52\" r=\"1.5\"/><circle cx=\"243\" cy=\"105\" r=\"1.0\"/><circle cx=\"380\" cy=\"33\" r=\"1.5\"/><circle cx=\"517\" cy=\"86\" r=\"1.0\"/><circle cx=\"654\" cy=\"14\" r=\"1.5\"/><circle cx=\"791\" cy=\"67\" r=\"1.0\"/><circle cx=\"928\" cy=\"120\" r=\"1.5\"/><circle cx=\"75\" cy=\"48\" r=\"1.0\"/><circle cx=\"212\" cy=\"101\" r=\"1.5\"/><circle cx=\"349\" cy=\"29\" r=\"1.0\"/><circle cx=\"486\" cy=\"82\" r=\"1.5\"/><circle cx=\"623\" cy=\"10\" r=\"1.0\"/><circle cx=\"760\" cy=\"63\" r=\"1.5\"/><circle cx=\"897\" cy=\"116\" r=\"1.0\"/><circle cx=\"44\" cy=\"44\" r=\"1.5\"/><circle cx=\"181\" cy=\"97\" r=\"1.0\"/><circle cx=\"318\" cy=\"25\" r=\"1.5\"/><circle cx=\"455\" cy=\"78\" r=\"1.0\"/><circle cx=\"592\" cy=\"6\" r=\"1.5\"/><circle cx=\"729\" cy=\"59\" r=\"1.0\"/><circle cx=\"866\" cy=\"112\" r=\"1.5\"/><circle cx=\"13\" cy=\"40\" r=\"1.0\"/><circle cx=\"150\" cy=\"93\" r=\"1.5\"/></g><g class=\"es-sun\"><circle cx=\"500\" cy=\"104\" r=\"89\" fill=\"url(#esSun)\"/><g clip-path=\"url(#esClip)\" stroke=\"#88205c\"><path d=\"M400 112H600\" stroke-width=\"3\"/><path d=\"M400 124H600\" stroke-width=\"5\"/><path d=\"M400 138H600\" stroke-width=\"7\"/><path d=\"M400 154H600\" stroke-width=\"9\"/><path d=\"M400 172H600\" stroke-width=\"12\"/></g></g><path d=\"M0 172L125 76 205 146 300 91 415 174 540 142 675 55 765 139 840 89 1000 173V260H0Z\" fill=\"#16113f\" stroke=\"#db4bc5\" stroke-width=\"2\"/><path d=\"M0 190L150 124 245 182 340 132 460 190 610 155 740 190 865 121 1000 189V260H0Z\" fill=\"#0b1230\" stroke=\"#43dbff\" stroke-width=\"1.5\"/><rect y=\"190\" width=\"1000\" height=\"70\" fill=\"#100b30\"/><g stroke=\"#a64cff\" stroke-width=\"1.4\"><path d=\"M500 190L-1100 260\"/><path d=\"M500 190L-920 260\"/><path d=\"M500 190L-740 260\"/><path d=\"M500 190L-560 260\"/><path d=\"M500 190L-380 260\"/><path d=\"M500 190L-200 260\"/><path d=\"M500 190L-20 260\"/><path d=\"M500 190L160 260\"/><path d=\"M500 190L340 260\"/><path d=\"M500 190L520 260\"/><path d=\"M500 190L700 260\"/><path d=\"M500 190L880 260\"/><path d=\"M500 190L1060 260\"/><path d=\"M500 190L1240 260\"/><path d=\"M500 190L1420 260\"/><path d=\"M500 190L1600 260\"/><path d=\"M500 190L1780 260\"/><path d=\"M500 190L1960 260\"/><path d=\"M500 190L2140 260\"/></g><g class=\"es-grid\" stroke=\"#fa4dd8\" stroke-width=\"1.4\"><path d=\"M0 190H1000\"/><path d=\"M0 195H1000\"/><path d=\"M0 202H1000\"/><path d=\"M0 212H1000\"/><path d=\"M0 226H1000\"/><path d=\"M0 245H1000\"/><path d=\"M0 259H1000\"/></g><g v-if=\"d.theme==='rain'||d.theme==='storm'\" class=\"es-rain\" stroke=\"#a6eaff\" opacity=\".55\"><path d=\"M0 0l-15 35\"/><path d=\"M73 31l-15 35\"/><path d=\"M146 62l-15 35\"/><path d=\"M219 93l-15 35\"/><path d=\"M292 124l-15 35\"/><path d=\"M365 155l-15 35\"/><path d=\"M438 6l-15 35\"/><path d=\"M511 37l-15 35\"/><path d=\"M584 68l-15 35\"/><path d=\"M657 99l-15 35\"/><path d=\"M730 130l-15 35\"/><path d=\"M803 161l-15 35\"/><path d=\"M876 12l-15 35\"/><path d=\"M949 43l-15 35\"/><path d=\"M22 74l-15 35\"/><path d=\"M95 105l-15 35\"/><path d=\"M168 136l-15 35\"/><path d=\"M241 167l-15 35\"/><path d=\"M314 18l-15 35\"/><path d=\"M387 49l-15 35\"/><path d=\"M460 80l-15 35\"/><path d=\"M533 111l-15 35\"/><path d=\"M606 142l-15 35\"/><path d=\"M679 173l-15 35\"/><path d=\"M752 24l-15 35\"/><path d=\"M825 55l-15 35\"/><path d=\"M898 86l-15 35\"/><path d=\"M971 117l-15 35\"/><path d=\"M44 148l-15 35\"/><path d=\"M117 179l-15 35\"/><path d=\"M190 30l-15 35\"/><path d=\"M263 61l-15 35\"/><path d=\"M336 92l-15 35\"/><path d=\"M409 123l-15 35\"/><path d=\"M482 154l-15 35\"/><path d=\"M555 5l-15 35\"/><path d=\"M628 36l-15 35\"/><path d=\"M701 67l-15 35\"/><path d=\"M774 98l-15 35\"/><path d=\"M847 129l-15 35\"/></g><g v-if=\"d.theme==='snow'\" class=\"es-snow\" fill=\"#e6f9ff\"><circle cx=\"0\" cy=\"0\" r=\"3\"/><circle cx=\"83\" cy=\"39\" r=\"3\"/><circle cx=\"166\" cy=\"78\" r=\"3\"/><circle cx=\"249\" cy=\"117\" r=\"3\"/><circle cx=\"332\" cy=\"156\" r=\"3\"/><circle cx=\"415\" cy=\"195\" r=\"3\"/><circle cx=\"498\" cy=\"24\" r=\"3\"/><circle cx=\"581\" cy=\"63\" r=\"3\"/><circle cx=\"664\" cy=\"102\" r=\"3\"/><circle cx=\"747\" cy=\"141\" r=\"3\"/><circle cx=\"830\" cy=\"180\" r=\"3\"/><circle cx=\"913\" cy=\"9\" r=\"3\"/><circle cx=\"996\" cy=\"48\" r=\"3\"/><circle cx=\"79\" cy=\"87\" r=\"3\"/><circle cx=\"162\" cy=\"126\" r=\"3\"/><circle cx=\"245\" cy=\"165\" r=\"3\"/><circle cx=\"328\" cy=\"204\" r=\"3\"/><circle cx=\"411\" cy=\"33\" r=\"3\"/><circle cx=\"494\" cy=\"72\" r=\"3\"/><circle cx=\"577\" cy=\"111\" r=\"3\"/><circle cx=\"660\" cy=\"150\" r=\"3\"/><circle cx=\"743\" cy=\"189\" r=\"3\"/><circle cx=\"826\" cy=\"18\" r=\"3\"/><circle cx=\"909\" cy=\"57\" r=\"3\"/><circle cx=\"992\" cy=\"96\" r=\"3\"/><circle cx=\"75\" cy=\"135\" r=\"3\"/><circle cx=\"158\" cy=\"174\" r=\"3\"/><circle cx=\"241\" cy=\"3\" r=\"3\"/><circle cx=\"324\" cy=\"42\" r=\"3\"/><circle cx=\"407\" cy=\"81\" r=\"3\"/></g></svg><div class=\"es-scene-caption\">OUTRUN / WEATHER SYNCHRONISED <span>{{d.weatherLabel || 'Awaiting weather'}}</span><button @click=\"motion=!motion\">{{motion?'PAUSE FX':'PLAY FX'}}</button></div></section>\n<div class=\"strip\"><span :class=\"d.fresh?'good':'warn'\">\u25cf {{d.fresh?'LIVE SENSOR':'WAITING / STALE SENSOR'}}</span><span>MQTT: {{d.broker || 'unknown'}}</span><span>LAST: {{d.last?new Date(d.last).toLocaleTimeString():'\u2014'}}</span></div>\n<div class=\"tiles\"><article v-for=\"g in gauges\" :key=\"g.name\"><small>{{g.name}}</small><div class=\"dial\" :style=\"{'--arc':g.arc+'deg','--ink':g.color}\"><div><strong>{{fmt(g.value)}}</strong><em>{{g.unit}}</em></div></div><p>{{d.fresh?'LIVE / DHT11':'No fresh data'}}</p></article><article><small>COMFORT INDEX / 100</small><strong class=\"big\">{{fmt(d.score,0)}}</strong><div class=\"meter\"><i :style=\"{width:(d.score||0)+'%'}\"></i></div><p>Heuristic \u00b7 20\u201324\u00b0C / 40\u201360% RH</p></article><article><small>MOISTURE WATCH</small><strong class=\"medium\">{{d.risk||'Unknown'}}</strong><p>Dew point <b>{{fmt(d.dew)}} \u00b0C</b></p><p>Humidity proxy, not a mould diagnosis</p></article></div>\n<div class=\"split\"><article><div class=\"head\"><small>01 / TELEMETRY HISTORY</small><select v-model.number=\"hours\"><option :value=\"1\">1 hour</option><option :value=\"6\">6 hours</option><option :value=\"24\">24 hours</option></select><button @click=\"csv\">CSV \u2193</button></div><div v-for=\"k in ['t','h']\" :key=\"k\" class=\"plot\"><div class=\"head\"><b>{{k==='t'?'TEMPERATURE \u00b0C':'HUMIDITY %'}}</b><small>{{visible.length}} samples</small></div><svg viewBox=\"0 0 600 125\" role=\"img\" :aria-label=\"k==='t'?'Temperature chart':'Humidity chart'\"><g v-for=\"y in [10,35,60,85,110]\" :key=\"y\"><line x1=\"35\" :y1=\"y\" x2=\"590\" :y2=\"y\" stroke=\"#61708c\" stroke-opacity=\".35\" stroke-dasharray=\"4 6\"/><text x=\"1\" :y=\"y+4\" fill=\"#bac8e2\" font-size=\"10\">{{Math.round((k==='t'?50:100)*(110-y)/100)}}</text></g><polyline :points=\"line(k)\" fill=\"none\" :stroke=\"k==='t'?'#ff9c75':'#54e5f8'\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><text x=\"35\" y=\"123\" fill=\"#bac8e2\" font-size=\"10\">\u2212{{hours}}h</text><text x=\"570\" y=\"123\" fill=\"#bac8e2\" font-size=\"10\">NOW</text></svg></div><div class=\"stats\" v-for=\"item in [{label:'TEMP \u00b0C',s:d.statsT},{label:'RH %',s:d.statsH}]\" :key=\"item.label\"><small>{{item.label}} / 24H</small><span>MIN {{fmt(item.s?.min)}}</span><span>AVG {{fmt(item.s?.avg)}}</span><span>MAX {{fmt(item.s?.max)}}</span></div></article><div class=\"stack\"><article><small>02 / INTELLIGENCE</small><h2>+5 MIN FORECAST</h2><div class=\"forecast\"><strong>{{fmt(d.pred?.t)}} \u00b0C</strong><strong>{{fmt(d.pred?.h)}} %</strong></div><p>Linear regression \u00b7 {{d.pred?'experimental estimate':'collecting data / no valid estimate'}}</p><p>Training samples: {{d.ml?.samples || 0}} \u00b7 Trend: {{d.ml?.trend || 'Waiting'}}</p><p>Forecast target: {{d.pred?.due?new Date(d.pred.due).toLocaleTimeString():'\u2014'}}</p><p :class=\"d.anomaly?'warn':'good'\">{{!d.fresh?'Anomaly detection waiting':d.anomaly?'Rapid change detected':'No rapid change in latest pair'}}</p></article><article><small>03 / SMART ADVICE</small><h2>ROOM RECOMMENDATION</h2><p>{{d.advice || 'Awaiting sensor data'}}</p><p class=\"warn\" v-if=\"d.warnings?.length\">{{d.warnings.join(' / ')}}</p><p>Arduino alert: {{d.arduinoAlert || '\u2014'}}</p></article></div></div>\n<div class=\"split\"><article><small>04 / CONFIGURATION</small><h2>ALERT THRESHOLDS</h2><div class=\"inputs\"><label>Low \u00b0C<input type=\"number\" v-model.number=\"limits.low\" min=\"0\" max=\"49\"></label><label>High \u00b0C<input type=\"number\" v-model.number=\"limits.high\" min=\"1\" max=\"50\"></label><label>High RH %<input type=\"number\" v-model.number=\"limits.humidity\" min=\"20\" max=\"90\"></label></div><button @click=\"save\">SAVE LIMITS</button><p>{{notice}}</p><p>Active: {{d.limits?.low}}\u2013{{d.limits?.high}}\u00b0C / RH {{d.limits?.humidity}}% \u00b7 Dashboard alerts only</p></article><article><small>05 / SECURITY & LINK HEALTH</small><h2>SECURITY TELEMETRY</h2><p>\u25a3 Broker transport: TLS configured / port 8883</p><p>\u25a3 Authentication: credentials required by Adafruit IO</p><p>\u25a3 Broker report: {{d.broker || 'unknown'}}</p><p>\u25a3 Data validation: temperature & RH range checks</p><p>\u25a3 Sensor freshness: {{d.fresh?'recent readings':'offline, stale or waiting'}}</p><p>Dashboard access protection must be configured separately.</p></article></div>\n<article class=\"ml-lab\"><small>07 / MACHINE LEARNING LABORATORY</small><h2>MODEL VALIDATION // FIVE MINUTES AHEAD</h2><p>Rolling least-squares regression \u00b7 30 minute window \u00b7 {{d.ml?.count || 0}} evaluated forecasts</p><div class=\"tiles\"><article><small>TEMP MAE \u00b0C</small><strong class=\"medium\">{{fmt(d.ml?.temperature?.mae,2)}}</strong><p>Baseline {{fmt(d.ml?.baseline?.mae,2)}}</p></article><article><small>TEMP RMSE \u00b0C</small><strong class=\"medium\">{{fmt(d.ml?.temperature?.rmse,2)}}</strong><p>Baseline {{fmt(d.ml?.baseline?.rmse,2)}}</p></article><article><small>RH MAE %</small><strong class=\"medium\">{{fmt(d.ml?.humidity?.mae,2)}}</strong><p>Baseline {{fmt(d.ml?.baselineH?.mae,2)}}</p></article><article><small>RH RMSE %</small><strong class=\"medium\">{{fmt(d.ml?.humidity?.rmse,2)}}</strong><p>Baseline {{fmt(d.ml?.baselineH?.rmse,2)}}</p></article></div><p>Baseline assumes no change. Lower error is better. Evaluation starts once future readings arrive.</p><div v-for=\"k in ['t','h']\" :key=\"k\"><h2>{{k==='t'?'TEMPERATURE \u00b0C':'HUMIDITY %'}} // ACTUAL VS FORECAST</h2><svg viewBox=\"0 0 600 125\" role=\"img\" aria-label=\"Actual versus predicted sensor readings\"><g v-for=\"y in [10,35,60,85,110]\" :key=\"y\"><line x1=\"35\" :y1=\"y\" x2=\"590\" :y2=\"y\" stroke=\"#61708c\" stroke-opacity=\".4\"/><text x=\"1\" :y=\"y+4\" fill=\"#bac8e2\" font-size=\"10\">{{Math.round((k==='t'?50:100)*(110-y)/100)}}</text></g><polyline :points=\"mlLine(k,false)\" stroke=\"#ff9c75\" stroke-width=\"2.5\" fill=\"none\"/><polyline :points=\"mlLine(k,true)\" stroke=\"#54e5f8\" stroke-dasharray=\"5 4\" stroke-width=\"2.5\" fill=\"none\"/></svg><p>Orange: actual \u00b7 Cyan: predicted \u00b7 latest 120 evaluated samples</p></div><button @click=\"mlCsv\">EXPORT MODEL RESULTS</button></article><article><small>06 / EVENT LOG</small><div v-if=\"!d.events?.length\"><p>No events recorded.</p></div><div class=\"log\" v-for=\"(e,i) in d.events||[]\" :key=\"i\"><time>{{new Date(e.time).toLocaleTimeString()}}</time><span>{{e.text}}</span></div></article><footer>ENVIROSENSE / RETRO SYSTEMS \u00b7 WEATHER: OPEN-METEO \u00b7 HISTORY: CURRENT RUNTIME \u00b7 NO ACTUATORS</footer>\n</div>\n</template>\n<script>\nexport default {data(){return {motion:true,hours:1,limits:{low:15,high:30,humidity:70},notice:'',loaded:false}},computed:{d(){return this.msg?.payload||{}},visible(){return (this.d.history||[]).filter(x=>x.time>=Date.now()-this.hours*3600000)},gauges(){return [{name:'INDOOR TEMPERATURE',value:this.d.fresh?this.d.t:null,unit:'\u00b0C',arc:Math.max(0,Math.min(360,(this.d.fresh?this.d.t:0)/50*360)),color:'#ff9c75'},{name:'RELATIVE HUMIDITY',value:this.d.fresh?this.d.h:null,unit:'% RH',arc:Math.max(0,Math.min(360,(this.d.fresh?this.d.h:0)*3.6)),color:'#54e5f8'}]}},watch:{d:{handler(v){if(!this.loaded&&v.limits){this.limits={...v.limits};this.loaded=true}},immediate:true}},methods:{mlLine(k,pred){const a=this.d.ml?.evaluated||[];const key=k==='t'?(pred?'pred':'actual'):(pred?'predH':'actualH');return a.map((q,i)=>`${35+555*i/Math.max(1,a.length-1)},${110-100*q[key]/(k==='t'?50:100)}`).join(' ')},mlCsv(){const a=this.d.ml?.evaluated||[];const rows=['timestamp,actual_c,predicted_c,baseline_c,actual_rh,predicted_rh,baseline_rh',...a.map(q=>[new Date(q.time).toISOString(),q.actual,q.pred,q.baseline,q.actualH,q.predH,q.baseH].join(','))];const u=URL.createObjectURL(new Blob([rows.join('\\n')],{type:'text/csv'}));const link=document.createElement('a');link.href=u;link.download='envirosense-model.csv';link.click();URL.revokeObjectURL(u)},fmt(v,n=1){return typeof v==='number'&&Number.isFinite(v)?v.toFixed(n):'\u2014'},line(k){const now=Date.now(),span=this.hours*3600000;return this.visible.map(x=>`${35+555*(x.time-now+span)/span},${110-100*x[k]/(k==='t'?50:100)}`).join(' ')},save(){let {low,high,humidity}=this.limits;if(![low,high,humidity].every(Number.isFinite)||low<0||high>50||low>=high||humidity<20||humidity>90){this.notice='Invalid limits';return}this.send({topic:'limits',payload:{low,high,humidity}});this.notice='Limits submitted'},csv(){const rows=['timestamp,temperature_c,humidity_percent',...this.visible.map(x=>[new Date(x.time).toISOString(),x.t,x.h].join(','))];const u=URL.createObjectURL(new Blob([rows.join('\\n')],{type:'text/csv'}));const a=document.createElement('a');a.href=u;a.download='envirosense.csv';a.click();URL.revokeObjectURL(u)}}}\n</script>\n<style>\n@import url('https://fonts.googleapis.com/css2?family=Audiowide&family=Orbitron:wght@400;600;800&family=VT323&display=swap');\n\n.es86{--hue:280;--hue2:210;color:#f2f5ff;min-height:95vh;padding:clamp(12px,2vw,32px);font-family:'Courier New',monospace;background:radial-gradient(ellipse at 12% 0%,hsl(var(--hue) 55% 29%),transparent 55%),radial-gradient(ellipse at 95% 20%,hsl(var(--hue2) 55% 23%),transparent 55%),#0b1021;border-radius:18px;transition:background 1s;overflow:hidden}.es86.wx-sun{--hue:32;--hue2:330}.es86.wx-cloud{--hue:220;--hue2:190}.es86.wx-rain{--hue:210;--hue2:170}.es86.wx-storm{--hue:285;--hue2:250}.es86.wx-snow{--hue:190;--hue2:225}.es86.wx-night{--hue:260;--hue2:315}.es86 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0 18px;border-bottom:1px solid #7486b4}.es86 h1{font-family:Impact,'Arial Black',sans-serif;font-style:italic;font-size:clamp(36px,6vw,82px);letter-spacing:.04em;line-height:1.1;margin:4px 0;color:#f7d9ff;text-shadow:3px 3px #d44594,6px 6px #293e8a}.es86 h1 span{color:#68efff}.es86 small{font-size:11px;letter-spacing:.12em;color:#c7d3ec}.es86 p{font-size:13px;line-height:1.55;color:#d5ddef;margin:6px 0}.es86 .weather strong{display:block;font-size:32px;color:#ffda92}.es86 .strip,.es86 .head,.es86 .stats{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.es86 .strip{padding:14px 0;font-size:12px}.es86 .good{color:#9af7bf}.es86 .warn{color:#ffd18d}.es86 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.es86 article{background:#10182de8;border:1px solid #52638c;border-radius:12px;padding:18px;box-shadow:0 4px 0 #080c19;min-width:0}.es86 .dial{width:min(145px,100%);aspect-ratio:1;margin:14px auto;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--ink) var(--arc),#35415e 0);padding:9px}.es86 .dial>div{background:#10182d;border-radius:50%;width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column}.es86 .dial strong,.es86 .big{font-size:clamp(27px,3vw,46px);color:#f6f2ff;line-height:1.1}.es86 .dial em{font-style:normal;color:#c7d3ec}.es86 .big,.es86 .medium{display:block;margin:25px 0 12px;color:#a9f7bd}.es86 .medium{font-size:23px}.es86 .meter{height:12px;border-radius:6px;background:#35415e;overflow:hidden}.es86 .meter i{display:block;background:#a9f7bd;height:100%;transition:width .5s}.es86 .split{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin:14px 0}.es86 .stack{display:grid;gap:14px}.es86 h2{font-size:17px;color:#f6c5ff;margin:9px 0}.es86 .plot{margin:15px 0}.es86 svg{width:100%;display:block}.es86 .stats{font-size:12px;border-top:1px solid #35415e;padding:8px 0}.es86 button,.es86 select,.es86 input{font:inherit;color:#f2f5ff;background:#26344f;border:1px solid #7186b5;border-radius:5px;padding:8px}.es86 button{cursor:pointer;color:#73eeff}.es86 button:hover{background:#39496a}.es86 .inputs{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.es86 label{display:grid;gap:5px;font-size:12px}.es86 input{width:90px}.es86 .forecast{display:flex;gap:18px;flex-wrap:wrap;font-size:24px;color:#73eeff}.es86 .log{display:flex;gap:16px;padding:7px 0;border-bottom:1px solid #35415e;font-size:13px}.es86 time{color:#9cb1d8}.es86 footer{font-size:10px;color:#c7d3ec;padding:20px 0 0;letter-spacing:.1em}@media(max-width:900px){.es86 .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.es86 .split{grid-template-columns:1fr}}@media(max-width:420px){.es86 .tiles{grid-template-columns:1fr}}\n\n.es86{position:relative;isolation:isolate;font-family:'VT323','Courier New',monospace;font-size:20px;background:#090b22;--glow: #e95aff}.es86::before{content:'';position:absolute;inset:-12%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 20% 15%,hsl(var(--hue) 85% 44% / .66),transparent 56%),radial-gradient(ellipse at 80% 65%,hsl(var(--hue2) 90% 40% / .65),transparent 60%),linear-gradient(130deg,#110c32,#070d24);background-size:150% 150%;animation:esHue 24s ease-in-out infinite;transition:background 1.8s}.es86::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,transparent 0 4px,#0000000d 4px 5px)}@keyframes esHue{0%,100%{background-position:0% 30%;filter:hue-rotate(-15deg)}50%{background-position:100% 75%;filter:hue-rotate(28deg)}}.es86 h1{font-family:'Audiowide','Arial Black',sans-serif;font-style:italic;letter-spacing:.025em;font-size:clamp(32px,5.4vw,78px);text-shadow:2px 2px #fa42ac,5px 5px #4726a3,0 0 22px #f15edb80}.es86 h2,.es86 .dial strong,.es86 .big,.es86 .medium,.es86 .forecast,.es86 .weather strong{font-family:'Orbitron','Courier New',monospace;font-weight:800}.es86 small,.es86 p,.es86 label,.es86 button,.es86 select,.es86 input,.es86 .strip,.es86 .stats,.es86 .log,.es86 footer{font-family:'VT323','Courier New',monospace;font-size:18px;letter-spacing:.035em}.es86 h2{font-size:16px}.es86 article{background:linear-gradient(145deg,#10162bf2,#181033e8);border:1px solid #b375d78c;box-shadow:0 0 20px #a52cda25,inset 0 0 24px #2d145933,0 4px 0 #080c19}.es86 .dial{box-shadow:0 0 22px color-mix(in srgb,var(--ink) 35%,transparent)}.es86 button{border-color:#dc73f0;box-shadow:0 0 10px #dd56ff35}.es86 .es-scene{position:relative;overflow:hidden;border:1px solid #e57dff;border-radius:12px;margin:16px 0 4px;box-shadow:0 0 25px #d337ee55;background:#10102e}.es86 .es-scene svg{height:clamp(145px,22vw,270px);animation:esSceneHue 24s ease-in-out infinite}.es86 .es-scene-caption{position:absolute;bottom:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 12px;background:#090b25d9;color:#b6f6ff;font-size:17px;flex-wrap:wrap}.es86 .es-grid{animation:esGrid 2.5s linear infinite;transform-origin:500px 190px}.es86 .es-stars{animation:esStars 5s ease-in-out infinite}.es86 .es-sun{animation:esSun 8s ease-in-out infinite;transform-origin:500px 104px}.es86 .es-rain{animation:esRain .8s linear infinite}.es86 .es-snow{animation:esSnow 4s linear infinite}@keyframes esSceneHue{0%,100%{filter:hue-rotate(-12deg)}50%{filter:hue-rotate(35deg)}}@keyframes esGrid{from{transform:scaleY(.75)}to{transform:scaleY(1.25)}}@keyframes esStars{0%,100%{opacity:.45}50%{opacity:1}}@keyframes esSun{0%,100%{transform:scale(.98)}50%{transform:scale(1.035)}}@keyframes esRain{from{transform:translate(15px,-35px)}to{transform:translate(-15px,35px)}}@keyframes esSnow{from{transform:translateY(-15px)}to{transform:translateY(25px)}}.es86.es-paused::before,.es86.es-paused *{animation-play-state:paused!important}@media(prefers-reduced-motion:reduce){.es86::before,.es86 *{animation:none!important;transition:none!important}}@media(max-width:600px){.es86 .es-scene-caption{font-size:14px}.es86 .es-scene-caption button{font-size:14px}.es86 small,.es86 p{font-size:16px}}\n.es86 .ml-lab{margin:14px 0}</style>",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 800,
+    "y": 150,
+    "wires": [
+      [
+        "engine"
+      ]
+    ]
+  },
+  {
+    "id": "envbase",
+    "type": "ui-base",
+    "name": "EnviroSense",
+    "path": "/envirosense",
+    "appIcon": "",
+    "includeClientData": false,
+    "acceptsClientConfig": [
+      "ui-template"
+    ],
+    "showPathInSidebar": false,
+    "showPageTitle": false,
+    "navigationStyle": "none",
+    "titleBarStyle": "hidden"
+  },
+  {
+    "id": "envpage",
+    "type": "ui-page",
+    "name": "EnviroSense",
+    "ui": "envbase",
+    "path": "/home",
+    "icon": "home",
+    "layout": "grid",
+    "theme": "envtheme",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "envgroup",
+    "type": "ui-group",
+    "name": "Climate station",
+    "page": "envpage",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "className": "",
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  },
+  {
+    "id": "envtheme",
+    "type": "ui-theme",
+    "name": "Retro midnight",
+    "colors": {
+      "surface": "#10182d",
+      "primary": "#54e5f8",
+      "bgPage": "#0b1021",
+      "groupBg": "#0b1021",
+      "groupOutline": "#0b1021"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "8px",
+      "groupGap": "8px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "8px"
+    }
+  }
+]
